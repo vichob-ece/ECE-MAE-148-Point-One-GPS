@@ -217,3 +217,77 @@ Your DonkeyCar is now configured for the GPS laps.
 ## Driving & Recording a Path
 
 DonkeyCar's path-following system is built on recorded GPS waypoints, not a pre-defined map. You physically drive the car around the loop once to teach it the route. As you drive, the car samples its GPS position at regular intervals and saves each position as a waypoint. During autonomous playback, the car steers toward each waypoint in sequence to reproduce the driven path.
+
+This procedure assumes the `follow-path` app is configured in `~/gpscar` and receiving valid fixes. The buttons below use the course controller mapping. [UCSD GPS Laps guide, section 06](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s6)
+
+### Launch DonkeyCar
+
+Start the NTRIP client again in Terminal 1 if you stopped it during DonkeyCar setup. Leave it running while you drive. In Terminal 2, activate the DonkeyCar environment and launch the app.
+
+```bash
+source ~/env/bin/activate
+cd ~/gpscar
+python manage.py drive
+```
+
+### Record the lap
+
+1. Place the car at the point where playback should start and finish. This location will be the local origin `(0, 0)`.
+2. Press **Y** (`ERASE_PATH_BTN`) to clear the old waypoints from memory. Then press **B** (`RESET_ORIGIN_BTN`) to set the origin at the car’s current position.
+3. Press **L1** (`TOGGLE_RECORDING_BTN`) and check the DonkeyCar terminal for confirmation that recording started.
+4. Drive the full loop at a steady, moderate speed so waypoints are spaced evenly. Stop at the starting point to close the loop.
+5. Press **L1** again to stop recording. Press **R1** (`SAVE_PATH_BTN`) to save the waypoints to `path.csv`.
+
+### Check the saved path
+
+Check that the file exists and contains waypoints. Preview the first few rows and count them.
+
+```bash
+ls -lh ~/gpscar/path.csv
+head -n 5 ~/gpscar/path.csv
+wc -l ~/gpscar/path.csv
+```
+
+The course guide gives 200–600 waypoints as a rough reference for a 100 m loop at the default sample rate. If a loop of that length produces fewer than 50 waypoints, check the GPS fix and confirm that DonkeyCar entered recording mode. Restart DonkeyCar and record the loop again if needed.
+
+## Autonomous Path Playback
+
+DonkeyCar loads the saved waypoints and uses a PID controller to steer along the recorded path. Before switching to autopilot, confirm DonkeyCar is receiving valid fixes and the NTRIP client is still running. Keep the course clear of pedestrians and hold the controller so you can cut throttle immediately. [UCSD GPS Laps guide, section 07](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s7)
+
+1. Return the car to the exact point used as the origin during recording. A small starting offset can shift the car’s path through the first turn.
+2. Press **B** (`RESET_ORIGIN_BTN`) to set the current position as `(0, 0)` before loading the path.
+3. Press **X** (`LOAD_PATH_BTN`) to load `path.csv`. Check the DonkeyCar terminal for the waypoint count.
+4. Stand clear and switch to autopilot with the configured mode button, typically **Start**. The car may begin moving immediately. Stay ready to take over.
+
+### Monitor mode changes
+
+If DonkeyCar writes to `~/gpscar/logs/donkey.log`, use another SSH session to watch for mode changes such as `auto_pilot mode`.
+
+```bash
+tail -f ~/gpscar/logs/donkey.log | grep -Ei 'mode|autopilot|pilot'
+```
+
+## PID Tuning Guide
+
+Adjust the steering gains in `~/gpscar/myconfig.py` one at a time. Use the same recorded path and throttle setting across runs so you can compare the effect of each change. [UCSD GPS Laps guide, section 08](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s8)
+
+| Gain | Effect | Too low | Too high |
+| --- | --- | --- | --- |
+| `PID_P` (proportional) | Steers in proportion to the current lateral error | Slow corrections or missed turns | Repeated overshoot and weaving |
+| `PID_D` (derivative) | Responds to changes in lateral error to damp overshoot | Weaving persists | Steering can become twitchy or respond too slowly |
+| `PID_I` (integral) | Accumulates error to correct a persistent offset | The car continues to drift to one side | Slow oscillations build over time |
+
+### Tune the gains
+
+1. **Start with P.** Set `PID_D = 0.0` and `PID_I = 0.0`. Start at `PID_P = 0.1` and raise it by `0.05` per run until the car follows the path and begins to weave. Use that P value as a reference for tuning D.
+2. **Add D.** Hold P steady and raise D from zero in steps of `0.1` until the steering settles. The course guide suggests starting with D at roughly two to five times P.
+3. **Add I if the car still drifts.** If the car consistently favors one side on a straight after tuning P and D, try `PID_I = 0.01`. Leave I at zero if there is no persistent offset.
+4. **Retest after changing speed.** Once the car tracks smoothly at the throttle limit set in DonkeyCar setup, the course guide suggests increasing `VESC_MAX_SPEED_PERCENT` by `0.05` at a time. If steering becomes unstable, try reducing P slightly and retuning D at the new speed.
+
+The course guide gives these example starting gains for a Warren Mall loop at 50% throttle.
+
+```python
+PID_P = 0.15
+PID_D = 0.6
+PID_I = 0.0
+```
