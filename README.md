@@ -124,9 +124,9 @@ The `myconfig.py` file overrides DonkeyCar's default settings. Open it and add o
 
 ### A - GPS Settings
 ```python
-# GPS_SERIAL: The port the PointOneNav uses to stream NMEA GGA data to DonkeyCar.
-# This must be the OPPOSITE port from --device-port used in the runner (Terminal 1).
-# Example: if the runner uses /dev/ttyUSB1, set this to /dev/ttyUSB0.
+# Use the NTRIP client's local NMEA forwarding port so it can own the USB serial port.
+# Set to None when using the receiver's serial output directly.
+GPS_TCP_PORT = 5000
 GPS_SERIAL = "/dev/ttyUSB0"
 
 # Baud rate for the PointOneNav. Do NOT change this value —
