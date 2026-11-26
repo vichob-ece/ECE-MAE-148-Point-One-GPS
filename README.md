@@ -147,8 +147,7 @@ GPS_NMEA_PATH = None
 DRIVE_TRAIN_TYPE = "VESC"
 
 # Caps throttle at 25% of the VESC's maximum to prevent crashes during testing.
-# Increase in small increments (0.55, 0.60…) only after several stable autonomous runs.
-# 
+# Increase in small increments (0.3, 0.35…) only after several stable autonomous runs.
 VESC_MAX_SPEED_PERCENT = 0.25
 
 # The USB-serial port the VESC enumerates as. Usually ttyACM0, sometimes ttyACM1.
@@ -218,7 +217,7 @@ Your DonkeyCar is now configured for the GPS laps.
 
 DonkeyCar's path-following system is built on recorded GPS waypoints, not a pre-defined map. You physically drive the car around the loop once to teach it the route. As you drive, the car samples its GPS position at regular intervals and saves each position as a waypoint. During autonomous playback, the car steers toward each waypoint in sequence to reproduce the driven path.
 
-This procedure assumes the `follow-path` app is configured in `~/gpscar` and receiving valid fixes. The buttons below use the course controller mapping. [UCSD GPS Laps guide, section 06](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s6)
+This procedure assumes the `follow-path` app is configured in `~/gpscar` and receiving valid fixes. The buttons below use the course controller mapping.
 
 ### Launch DonkeyCar
 
@@ -252,7 +251,7 @@ The course guide gives 200–600 waypoints as a rough reference for a 100 m loop
 
 ## Autonomous Path Playback
 
-DonkeyCar loads the saved waypoints and uses a PID controller to steer along the recorded path. Before switching to autopilot, confirm DonkeyCar is receiving valid fixes and the NTRIP client is still running. Keep the course clear of pedestrians and hold the controller so you can cut throttle immediately. [UCSD GPS Laps guide, section 07](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s7)
+DonkeyCar loads the saved waypoints and uses a PID controller to steer along the recorded path. Before switching to autopilot, confirm DonkeyCar is receiving valid fixes and the NTRIP client is still running. Keep the course clear of pedestrians and hold the controller so you can cut throttle immediately.
 
 1. Return the car to the exact point used as the origin during recording. A small starting offset can shift the car’s path through the first turn.
 2. Press **B** (`RESET_ORIGIN_BTN`) to set the current position as `(0, 0)` before loading the path.
@@ -269,7 +268,7 @@ tail -f ~/gpscar/logs/donkey.log | grep -Ei 'mode|autopilot|pilot'
 
 ## PID Tuning Guide
 
-Adjust the steering gains in `~/gpscar/myconfig.py` one at a time. Use the same recorded path and throttle setting across runs so you can compare the effect of each change. [UCSD GPS Laps guide, section 08](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s8)
+Adjust the steering gains in `~/gpscar/myconfig.py` one at a time. Use the same recorded path and throttle setting across runs so you can compare the effect of each change.
 
 | Gain | Effect | Too low | Too high |
 | --- | --- | --- | --- |
@@ -284,9 +283,8 @@ Adjust the steering gains in `~/gpscar/myconfig.py` one at a time. Use the same 
 3. **Add I if the car still drifts.** If the car consistently favors one side on a straight after tuning P and D, try `PID_I = 0.01`. Leave I at zero if there is no persistent offset.
 4. **Retest after changing speed.** Once the car tracks smoothly at the throttle limit set in DonkeyCar setup, the course guide suggests increasing `VESC_MAX_SPEED_PERCENT` by `0.05` at a time. If steering becomes unstable, try reducing P slightly and retuning D at the new speed.
 
-The course guide gives these example starting gains for a Warren Mall loop at 50% throttle.
-
 ```python
+# Suggested starting values for a Warren Mall loop at 50% throttle
 PID_P = 0.15
 PID_D = 0.6
 PID_I = 0.0
