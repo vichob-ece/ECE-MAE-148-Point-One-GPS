@@ -289,3 +289,39 @@ PID_P = 0.15
 PID_D = 0.6
 PID_I = 0.0
 ```
+
+## Troubleshooting
+
+### GPS, NTRIP, and serial input
+
+| Issue | Recommended solution |
+| --- | --- |
+| Serial permission denied | Run `groups` and confirm that the account running `ntrip_client` belongs to `dialout`. If needed, follow [Grant USB device permissions](#step-1-grant-usb-device-permissions). |
+| Serial device not found | Run `ls -l /dev/serial/by-id/` with the antenna plugged in. Set `serial_port` in `config.json` to the antenna’s device path. |
+| NTRIP authentication failure | Verify `ntrip_user`, `ntrip_password`, and `ntrip_mountpoint` against the values from your correction provider. |
+| No GGA output | Confirm the receiver is configured to emit NMEA GGA over USB and that `serial_baud` in `config.json` matches the receiver. Check the stream with `nc localhost 5000`, using your configured `tcp_port`. |
+| GGA fix quality stays at `1` (standalone GPS) | Check the `ntrip_client` output for caster connection errors and confirm RTCM corrections are reaching the receiver. |
+| GGA fix quality stays at `5` (RTK Float) | Move the antenna to a spot with a clear view of the sky and check that RTCM corrections are arriving steadily. Allow the receiver time to reach RTK Fixed (`4`). |
+| Local TCP connection refused | Make sure `ntrip_client` is running and that the local port you are connecting to matches `tcp_port` in `config.json`. |
+| Virtual serial port not found | If you use a `socat` bridge, verify that it is running, connects to the configured TCP port, and creates the virtual device path used by `GPS_SERIAL`. |
+| DonkeyCar receives no coordinates | Check that `GPS_SERIAL` in `~/gpscar/myconfig.py` points to the intended NMEA input. DonkeyCar 5.2.0 reads positions from `$GNRMC` or `$GPRMC` sentences. Check the stream for these sentences with status `A` (valid). If using `socat`, verify the full stream reaches the virtual serial device. [DonkeyCar GPS parser](https://github.com/autorope/donkeycar/blob/5.2.0/donkeycar/parts/gps.py#L182) |
+
+### DonkeyCar and path recording
+
+| Issue | Recommended solution |
+| --- | --- |
+| `python manage.py drive` exits immediately | Read the traceback and confirm the DonkeyCar environment is active. Check `HAVE_GPS`, `DRIVE_TRAIN_TYPE`, and the spelling of the other settings in `~/gpscar/myconfig.py`. |
+| The path CSV is empty or missing after recording | Confirm DonkeyCar started recording and received valid coordinates during the lap. Press **R1** after stopping recording, then check the file specified by `PATH_FILENAME` in the DonkeyCar configuration. |
+| The car starts off the recorded path | Return to the original starting point. Press **B** to reset the origin, then **X** to load the path. Confirm the waypoint count before engaging autopilot. |
+| The VESC does not respond | Check VESC power and run `ls /dev/ttyACM*` to verify the device path configured in `VESC_SERIAL_PORT`. |
+| Controller buttons do not work | Check `CONTROLLER_TYPE`, `JOYSTICK_DEVICE_FILE`, and the button mappings. Run `ls /dev/input/js*` to identify the joystick device and test it with `jstest /dev/input/js0`, substituting the actual device path. |
+
+### PID and steering
+
+| Issue | Recommended solution |
+| --- | --- |
+| The car weaves back and forth | Retest at the same throttle setting. Check whether `PID_P` is too high or `PID_D` is too low. Change one gain per run. |
+| The car responds slowly or misses turns | Check whether `PID_P` is too low or `PID_D` is too high. Compare runs on the same path at the same speed. |
+| The car consistently drifts to one side on a straight | Check wheel alignment and steering centering. Adjust `VESC_STEERING_OFFSET` in steps of about `0.02`. If the drift persists after tuning P and D, try a small `PID_I` value. |
+
+See the [PID Tuning Guide](#pid-tuning-guide) for the gain adjustment order. The DonkeyCar and steering checks draw on the [UCSD GPS Laps guide, section 09](https://ucsd-silberman-classes-and-projects.github.io/Markdown-Instructions/gps_laps.html#s9).
