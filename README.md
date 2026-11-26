@@ -11,7 +11,7 @@ On the Raspberry Pi, the `dialout` group grants access to USB serial devices suc
 Run these commands in the Pi terminal. Replace `pi` with your login name if it differs. The new group membership takes effect after reboot.
 
 ```bash
-sudo adduser pi dialout
+sudo usermod -aG dialout "$USER"
 sudo reboot now
 ```
 
@@ -29,6 +29,7 @@ sudo apt install -y build-essential git
 Clone and build the client.
 
 ```bash
+cd ~ # Make sure you're in the home directory
 git clone https://github.com/PointOneNav/ntrip-example.git
 cd ntrip-example
 make
@@ -102,7 +103,7 @@ Look for `$GNGGA` sentences in the stream. The table shows selected fields from 
 | `1056` | Station ID | Reference station ID |
 | `*51` | Checksum | Sentence integrity check |
 
-Your GPS should now be ready to use. You may close `ntrip-client` for now using `ctrl+c` while you configure DonkeyCar.
+Your GPS should now be ready to use. You may close `ntrip_client` for now using `ctrl+c` while you configure DonkeyCar.
 
 ## DonkeyCar setup
 
@@ -112,7 +113,9 @@ We will create a DonkeyCar application using the follow-path template — a spec
 
 ```bash
 # Create the GPS car directory using the follow-path template
-donkey createcar --template-path follow-path --path ~/gpscar
+source ~/env/bin/activate
+donkey createcar --template=path_follow --path=~/gpscar
+cd ~/gpscar
 ```
 
 ### Step 2. Edit myconfig.py 
@@ -211,7 +214,18 @@ DEC_PID_P_BTN = None
 CAMERA_TYPE = "MOCK"
 ```
 
-Your DonkeyCar is now configured for the GPS laps.
+Before recording or autonomously following a path, verify that the GPS receiver consistently reports RTK Fixed (GGA fix quality 4) or RTK Float (GGA fix quality 5) and outputs valid RMC messages. If the fix state changes during autonomous operation, immediately return to manual control and stop the vehicle. 
+
+Your GGA fix quality determines the accuracy of your GPS' position fix. Ideally, your GPS should have RTK correction (fix quality 4 or 5) at all times during the GPS laps. 
+
+| Fix State | Solution Type | Accuracy | 
+| --- | --- | --- |
+| 0 | Fix Not Available | No position fix, GNSS receiver is unable to determine a valid position. |
+| 1 | SPS (Standard Positioning Service) | Basic GNSS position fix using only satellite signals, accuracy typically several meters.|
+| 2 | DGPS (Differential GNSS) | Uses correction data from a reference station, improving accuracy to within 0.5–1 meter. |
+| 4 | RTK Fixed (Real-Time Kinematic, Integer Fix) | High-precision fix with resolved integer ambiguities, accuracy within centimeters. |
+| 5 | RTK Float | Partial ambiguity resolution, resulting in decimeter-level accuracy. |
+| 6 | Dead Reckoning | Uses inertial or other sensor data when GNSS signals are unavailable, accuracy varies depending on duration and sensor precision. |
 
 ## Driving & Recording a Path
 
@@ -296,7 +310,7 @@ PID_I = 0.0
 
 | Issue | Recommended solution |
 | --- | --- |
-| Serial permission denied | Run `groups` and confirm that the account running `ntrip_client` belongs to `dialout`. If needed, follow [Grant USB device permissions](#step-1-grant-usb-device-permissions). |
+| Serial permission denied | Run `groups` and confirm that the account running `ntrip_client` belongs to `dialout`. |
 | Serial device not found | Run `ls -l /dev/serial/by-id/` with the antenna plugged in. Set `serial_port` in `config.json` to the antenna’s device path. |
 | NTRIP authentication failure | Verify `ntrip_user`, `ntrip_password`, and `ntrip_mountpoint` against the values from your correction provider. |
 | No GGA output | Confirm the receiver is configured to emit NMEA GGA over USB and that `serial_baud` in `config.json` matches the receiver. Check the stream with `nc localhost 5000`, using your configured `tcp_port`. |
