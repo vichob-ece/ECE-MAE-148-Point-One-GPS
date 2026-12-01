@@ -59,6 +59,8 @@ nano config.json
 
 Use the following template and set `serial_port` to the path you identified. Once the class RTK service is determined, replace the placeholder host, mountpoint, username, and password with the values supplied by the service. Update `ntrip_port` if the service uses a different port.
 
+For now, you can try the old Polaris RTK class credentials. If those do not work, a quick fix is signing up for a [free PointOne 14-day trial](https://app.pointonenav.com/trial).  
+
 ```json
 {
     "ntrip_host": "YOUR_NTRIP_HOST",
